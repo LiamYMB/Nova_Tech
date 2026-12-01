@@ -81,37 +81,64 @@ function validarEmpleado() {
 
 
 async function guardarEmpleado() {
-    var nombreInput = document.getElementById("empNombre").value;
-    var correoInput = document.getElementById("empCorreo").value;
-    var telefonoInput = document.getElementById("empTelefono").value;
+    var nombreInput = document.getElementById("empNombre").value.trim();
+    var correoInput = document.getElementById("empCorreo").value.trim();
+    var telefonoInput = document.getElementById("empTelefono").value.trim();
+    var boton = document.getElementById("btnGuardarEmpleado");
+
+    if (!nombreInput || !correoInput || !telefonoInput) {
+        alert("Completa el nombre, correo y teléfono antes de agregar.");
+        return;
+    }
+
     var nuevoEmpleado = {
-        name: {
-            firstname: nombreInput,
-            lastname: ""
-        },
+        name: { firstname: nombreInput, lastname: "" },
         email: correoInput,
         phone: telefonoInput
     };
 
+    boton.disabled = true;
     try {
         var respuesta = await fetch("https://fakestoreapi.com/users", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(nuevoEmpleado)
         });
-        var datos = await respuesta.json();
+        var textoRespuesta = await respuesta.text();
+        var datos;
 
-        if (respuesta.ok) {
-            listaEmpleados.push(datos);
-            mostrarEmpleados();
-
-            document.getElementById("empNombre").value = "";
-            document.getElementById("empCorreo").value = "";
-            document.getElementById("empTelefono").value = "";
-            document.getElementById("btnGuardarEmpleado").disabled = true;
+        try {
+            datos = textoRespuesta ? JSON.parse(textoRespuesta) : null;
+        } catch (errorJson) {
+            throw new Error("La API respondió con un formato inesperado.");
         }
+
+        if (!respuesta.ok) {
+            var detalle = datos && (datos.message || datos.error);
+            throw new Error("La API respondió " + respuesta.status + (detalle ? ": " + detalle : "."));
+        }
+        if (!datos || typeof datos !== "object") {
+            throw new Error("La API no devolvió los datos del empleado.");
+        }
+
+        // Completa los campos si la API de prueba solo devuelve parte del objeto.
+        datos.name = datos.name || nuevoEmpleado.name;
+        datos.email = datos.email || nuevoEmpleado.email;
+        datos.phone = datos.phone || nuevoEmpleado.phone;
+        datos.id = datos.id || (listaEmpleados.length
+            ? Math.max(...listaEmpleados.map(function(emp) { return Number(emp.id) || 0; })) + 1
+            : 1);
+
+        listaEmpleados.push(datos);
+        mostrarEmpleados();
+        document.getElementById("empNombre").value = "";
+        document.getElementById("empCorreo").value = "";
+        document.getElementById("empTelefono").value = "";
     } catch (error) {
-        alert("Error al guardar el empleado en la API");
+        console.error("Error al guardar empleado:", error);
+        alert("No se pudo agregar el empleado: " + error.message + " Revisa tu conexión e inténtalo de nuevo.");
+    } finally {
+        boton.disabled = false;
     }
 }
 
